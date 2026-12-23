@@ -79,3 +79,21 @@ main{grid-column:3;grid-row:2/4}
 .picked{margin:0 24px;font-size:13px}.picked button,.file{color:#98a6ff}
 .attach{cursor:pointer}.attach input{position:absolute;opacity:0;width:1px}.attach:focus-within{outline:2px solid #8b80ff}
 .shared{display:block;max-width:min(360px,100%);max-height:300px;margin-top:8px;border-radius:10px}
+/* clean styles */
+.sidebar{border-radius:12px 0 0}.sidebar .row{gap:12px}.sidebar h2{font-weight:600}
+.rail button{transition:border-radius .15s}.rail button:hover,.rail .active{border-radius:16px;background:var(--accent)}
+.top{gap:16px}.top .avatar{width:32px;height:32px}.top label{width:min(240px,22vw)}
+.ring{position:fixed;top:60px;right:20px;z-index:30;display:flex;flex-direction:column;gap:8px;width:240px;padding:18px;background:var(--panel);border-radius:12px;box-shadow:0 10px 30px #0008}
+.accept,.decline{padding:8px;border-radius:8px;background:#23964f}.decline{background:#a83a42}
+.settings section{padding:18px;margin-bottom:12px;background:var(--side);border-radius:12px}
+.pick{display:flex;align-items:center;gap:14px;cursor:pointer}.pick input{position:absolute;opacity:0;width:1px}.pick:focus-within{outline:2px solid #8b80ff}
+.logout{color:#ff9a9a}
+/* profile card styles */
+.avatar{overflow:visible}.avatar img{border-radius:50%}
+.avatar .dot{width:13px;height:13px;border:2px solid var(--side);border-radius:50%;background:#77778a}
+.avatar .dot.online{background:#22c55e}.avatar .dot.idle{background:#eab308}
+.who{flex:1;display:flex;align-items:center;gap:10px;min-width:0;text-align:left}.who>span:last-child{min-width:0;overflow:hidden}
+.profile-card{position:fixed;left:84px;bottom:80px;z-index:15;width:300px;max-height:75vh;overflow:auto;background:#232229;border-radius:12px;box-shadow:0 12px 36px #000a}
+.cover{height:90px;background:#1b1f9e}.info{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px}
+.info>.avatar{width:80px;height:80px;margin-top:-40px;font-size:28px}.info>button:last-child{padding:10px;background:var(--panel);border-radius:8px}
+@media(max-width:760px){.profile-card{left:8px}}

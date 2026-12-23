@@ -1,17 +1,21 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { Avatar } from './Avatar';
+import { ProfileCard } from './ProfileCard';
 import { Attachment, Composer } from './Composer';
-import { Call } from './Call';
+import { Call, type Ring } from './Call';
+import { CallAlert } from './CallAlert';
+import { Settings } from './Settings';
+import { AudioLines, Plus, Search, Settings as Cog, Users } from 'lucide-react';
 import { Friends } from './Friends';
 import { db, recovering, type Group, type Message, type Profile } from './supabase';
 import './styles.css';
 
-function Avatar({ p }: { p: Profile }) {
-  return <span className="avatar">{p.avatar_url ? <img src={p.avatar_url} alt="" /> : p.username[0].toUpperCase()}</span>;
-}
-
-function Chat({ group, me }: { group: Group; me: string }) {
+function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; answer?: Ring; onAnswered: () => void }) {
+  const [panel, setPanel] = useState(true);
+  const [find, setFind] = useState('');
+  const isDm = group.owner === '';
   const [messages, setMessages] = useState<Message[]>([]);
   const [members, setMembers] = useState<Profile[]>([]);
   const [friend, setFriend] = useState('');
@@ -33,7 +37,8 @@ function Chat({ group, me }: { group: Group; me: string }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter }, load)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_members', filter }, load)
       .subscribe(() => load());
-    return () => { void db.removeChannel(live); };
+    const poll = setInterval(load, 30000);
+    return () => { clearInterval(poll); void db.removeChannel(live); };
   }, [group.id, load]);
 
   async function add(e: FormEvent) {
@@ -44,26 +49,32 @@ function Chat({ group, me }: { group: Group; me: string }) {
   }
 
   return <main>
-    <div className="top"><b>{group.name}</b><span>{members.length} member(s)</span><Call groupId={group.id} /></div>
+    <div className="top">
+      {isDm && members.filter(p => p.id !== me).map(p => <Avatar key={p.id} p={p} />)}
+      <b>{group.name}</b><span>{isDm ? '' : `${members.length} members`}</span>
+      <Call groupId={group.id} answer={answer} onAnswered={onAnswered} />
+      <button onClick={() => setPanel(!panel)} title="Members" aria-label="Members"><Users size={20} /></button>
+      <label><Search size={16} /><input value={find} onChange={e => setFind(e.target.value)} placeholder="Search messages" aria-label="Search messages" /></label>
+    </div>
     <div className="body">
       <section className="chat">
         <div className="messages">
           {!messages.length && <p className="empty">No messages yet. Say hello.</p>}
-          {messages.map(m => <article key={m.id}><Avatar p={m.profiles} /><div>
+          {messages.filter(m => m.body.toLowerCase().includes(find.toLowerCase())).map(m => <article key={m.id}><Avatar p={m.profiles} /><div>
             <b>{m.profiles.username}</b><time>{new Date(m.created_at).toLocaleString()}</time><p>{m.body}</p>{m.file_path && <Attachment path={m.file_path} name={m.file_name ?? 'file'} />}
           </div></article>)}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <Composer groupId={group.id} onSent={load} onError={setError} />
       </section>
-      <aside className="members">
+      {panel && <aside className="members">
         <h3>Members</h3>
-        {members.map(p => <div className="member" key={p.id}><Avatar p={p} /><b>{p.username}</b></div>)}
+        {members.map(p => <div className="member" key={p.id}><Avatar p={p} /><b>{p.username}{p.bio && <small>{p.bio}</small>}</b></div>)}
         {group.owner === me && <form onSubmit={add}>
           <input list="friends" className="field" value={friend} onChange={e => setFriend(e.target.value)} placeholder="Friend’s username" aria-label="Friend’s username" />
           <button className="primary">Add friend</button>
         </form>}
-      </aside>
+      </aside>}
     </div>
   </main>;
 }
@@ -74,6 +85,7 @@ function Home({ me }: { me: string }) {
   const [groups, setGroups] = useState<(Group & { dm_key: string | null })[]>([]);
   const [friends, setFriends] = useState<Profile[]>([]);
   const [view, setView] = useState('friends');
+  const [answer, setAnswer] = useState<Ring>();
   const [dm, setDm] = useState<Group>();
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
@@ -98,7 +110,8 @@ function Home({ me }: { me: string }) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friendships' }, load)
       .subscribe();
     window.addEventListener('focus', load);
-    return () => { window.removeEventListener('focus', load); void db.removeChannel(live); };
+    const refresh = setInterval(load, 30000);
+    return () => { clearInterval(refresh); window.removeEventListener('focus', load); void db.removeChannel(live); };
   }, [me, load]);
 
   const show = (next: string) => { setView(next); setNote(''); load(); };
@@ -140,14 +153,15 @@ function Home({ me }: { me: string }) {
   const group = dm?.id === view ? dm : servers.find(g => g.id === view);
   return <div className="app">
     <header className="titlebar">PingRoom</header>
+    <CallAlert me={me} onJoin={(ring, name, isDm) => { if (isDm) setDm({ id: ring.group_id, name, owner: '' }); setAnswer(ring); show(ring.group_id); }} />
     <nav className="rail" aria-label="Groups">
-      <button className={view === 'friends' ? 'active' : ''} onClick={() => show('friends')} title="Home">PR</button>
+      <button className={view === 'friends' ? 'active' : ''} onClick={() => show('friends')} title="Home"><AudioLines /></button>
       {servers.map(g => <button key={g.id} className={view === g.id ? 'active' : ''} onClick={() => show(g.id)} title={g.name}>{g.name.slice(0, 2).toUpperCase()}</button>)}
-      <button onClick={() => show('new')} title="Create group">+</button>
+      <button onClick={() => show('new')} title="Create group"><Plus /></button>
     </nav>
     <aside className="sidebar">
       <input className="field find" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" aria-label="Find a conversation" />
-      <button className={`row ${view === 'friends' ? 'on' : ''}`} onClick={() => show('friends')}>👥 Friends</button>
+      <button className={`row ${view === 'friends' ? 'on' : ''}`} onClick={() => show('friends')}><Users size={18} />Friends</button>
       <h2>Direct messages</h2>
       {friends.filter(f => f.username.includes(search.toLowerCase())).map(f =>
         <button key={f.id} className={`row ${group === dm && dm?.name === f.username ? 'on' : ''}`} onClick={() => openDm(f)}><Avatar p={f} />{f.username}</button>)}
@@ -155,10 +169,10 @@ function Home({ me }: { me: string }) {
       <datalist id="friends">{friends.map(f => <option key={f.id} value={f.username} />)}</datalist>
     </aside>
     <div className="me">
-      {profile && <><Avatar p={profile} /><div><b>{profile.username}</b></div></>}
-      <button onClick={() => show('settings')} aria-label="Settings" title="Settings">⚙️</button>
+      {profile && <ProfileCard profile={profile} onEdit={() => show('settings')} onSaved={load} />}
+      <button onClick={() => show('settings')} aria-label="Settings" title="Settings"><Cog size={20} /></button>
     </div>
-    {group ? <Chat key={group.id} group={group} me={me} /> : <main>
+    {group ? <Chat key={group.id} group={group} me={me} answer={answer} onAnswered={() => setAnswer(undefined)} /> : <main>
       <div className="top"><b>{view === 'settings' ? 'Settings' : view === 'new' ? 'Create a group' : 'Friends'}</b></div>
       <div className="page">
         {view === 'friends' && <Friends me={me} />}
@@ -166,11 +180,7 @@ function Home({ me }: { me: string }) {
           <input className="field" required maxLength={50} value={name} onChange={e => setName(e.target.value)} placeholder="Group name" aria-label="Group name" />
           <button className="primary">Create group</button>
         </form>}
-        {view === 'settings' && profile && <div className="profile">
-          <label><Avatar p={profile} /><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} /><small>Change picture</small></label>
-          <form onSubmit={saveName}><input className="field" value={username} onChange={e => setUsername(e.target.value)} aria-label="Username" /><button className="primary">Save name</button></form>
-          <button className="row" onClick={() => db.auth.signOut()}>Log out</button>
-        </div>}
+        {view === 'settings' && <Settings me={me} onSaved={load} />}
         {note && <p className="error" role="status">{note}</p>}
       </div>
     </main>}
