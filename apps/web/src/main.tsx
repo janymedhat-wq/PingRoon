@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { MessageList, useLive, type Msg } from './MessageList';
 import { Avatar } from './Avatar';
 import { ProfileCard } from './ProfileCard';
 import { Attachment, Composer } from './Composer';
@@ -15,6 +16,7 @@ import './styles.css';
 function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; answer?: Ring; onAnswered: () => void }) {
   const [panel, setPanel] = useState(true);
   const [find, setFind] = useState('');
+  const [reply, setReply] = useState<Msg>();
   const isDm = group.owner === '';
   const [messages, setMessages] = useState<Message[]>([]);
   const [members, setMembers] = useState<Profile[]>([]);
@@ -23,13 +25,15 @@ function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; ans
 
   const load = useCallback(async () => {
     const [m, p] = await Promise.all([
-      db.from('messages').select('id, body, created_at, file_path, file_name, profiles(*)').eq('group_id', group.id).order('id', { ascending: false }).limit(100),
+      db.from('messages').select('id, body, created_at, file_path, file_name, profiles!messages_user_id_fkey(*), user_id, reply_to, edited_at, pinned, reactions(user_id, emoji)').eq('group_id', group.id).order('id', { ascending: false }).limit(100),
       db.from('group_members').select('profiles(*)').eq('group_id', group.id),
     ]);
     if (m.error || p.error) return setError((m.error ?? p.error)!.message);
     setMessages((m.data as unknown as Message[]).reverse());
     setMembers((p.data as unknown as { profiles: Profile }[]).map(x => x.profiles));
   }, [group.id]);
+
+  const { typing, ping, changed } = useLive(group.id, load);
 
   useEffect(() => {
     const filter = `group_id=eq.${group.id}`;
@@ -58,14 +62,10 @@ function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; ans
     </div>
     <div className="body">
       <section className="chat">
-        <div className="messages">
-          {!messages.length && <p className="empty">No messages yet. Say hello.</p>}
-          {messages.filter(m => m.body.toLowerCase().includes(find.toLowerCase())).map(m => <article key={m.id}><Avatar p={m.profiles} /><div>
-            <b>{m.profiles.username}</b><time>{new Date(m.created_at).toLocaleString()}</time><p>{m.body}</p>{m.file_path && <Attachment path={m.file_path} name={m.file_name ?? 'file'} />}
-          </div></article>)}
-        </div>
+        <MessageList me={me} all={messages as Msg[]} messages={(messages as Msg[]).filter(m => m.body.toLowerCase().includes(find.toLowerCase()))} onReply={setReply} onChanged={changed} onError={setError} />
+        {typing && <small className="typing">{typing} is typing…</small>}
         {error && <p className="error" role="alert">{error}</p>}
-        <Composer groupId={group.id} onSent={load} onError={setError} />
+        <Composer replyTo={reply} onCancelReply={() => setReply(undefined)} onTyping={() => ping(members.find(p => p.id === me)?.username ?? 'Someone')} groupId={group.id} onSent={load} onError={setError} />
       </section>
       {panel && <aside className="members">
         <h3>Members</h3>
@@ -173,9 +173,9 @@ function Home({ me }: { me: string }) {
       <button onClick={() => show('settings')} aria-label="Settings" title="Settings"><Cog size={20} /></button>
     </div>
     {group ? <Chat key={group.id} group={group} me={me} answer={answer} onAnswered={() => setAnswer(undefined)} /> : <main>
-      <div className="top"><b>{view === 'settings' ? 'Settings' : view === 'new' ? 'Create a group' : 'Friends'}</b></div>
+      {view !== 'friends' && <div className="top"><b>{view === 'settings' ? 'Settings' : 'Create a group'}</b></div>}
       <div className="page">
-        {view === 'friends' && <Friends me={me} />}
+        {view === 'friends' && <Friends me={me} onMessage={openDm} />}
         {view === 'new' && <form onSubmit={create}>
           <input className="field" required maxLength={50} value={name} onChange={e => setName(e.target.value)} placeholder="Group name" aria-label="Group name" />
           <button className="primary">Create group</button>
