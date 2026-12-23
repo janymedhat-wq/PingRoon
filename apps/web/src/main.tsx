@@ -1,93 +1,165 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AudioLines, Bell, CalendarDays, ChevronDown, CircleHelp, Compass, Gamepad2, Gift, Hash, Headphones, LayoutGrid, MicOff, Pin, Plane, Plus, Search, SendHorizontal, ServerCog, Settings, Smile, Users, Video, Volume2 } from 'lucide-react';
-import { members, seed, type Message } from './data';
+import { Login } from './Login';
+import { db, recovering, type Group, type Message, type Profile } from './supabase';
 import './styles.css';
 
-const channels = ['general', 'tech-talk', 'physics', 'projects', 'gaming', 'off-topic'];
-const rooms = [['General', 3], ['Gaming Room', 0], ['Study Room', 0], ['Chill Zone', 0]] as const;
-const soon = 'Coming in a later update';
-
-function Avatar({ name, dot }: { name: string; dot?: string }) {
-  const hue = [...name].reduce((n, c) => n + c.charCodeAt(0), 0) % 360;
-  return <span className="avatar" style={{ background: `linear-gradient(140deg,hsl(${hue} 60% 48%),#15121f)` }}>
-    {name[0]}{dot && <i style={{ background: dot }} />}
-  </span>;
+function Avatar({ p }: { p: Profile }) {
+  return <span className="avatar">{p.avatar_url ? <img src={p.avatar_url} alt="" /> : p.username[0].toUpperCase()}</span>;
 }
 
-function Card({ kind }: { kind: 'voice' | 'video' }) {
-  const voice = kind === 'voice';
-  return <div className={`card ${kind}`}>
-    <span className="tile">{voice ? <Volume2 size={30} /> : <Video size={26} />}</span>
-    <div><b>{voice ? 'General' : 'Video Call'}</b>
-      <small>{voice ? 'Voice Channel • 3 members' : 'Started 2 min ago • 3 participants'}</small>
-      {voice && <span className="stack">{members.slice(0, 3).map(m => <Avatar key={m.name} name={m.name} />)}</span>}
+function Chat({ group, me }: { group: Group; me: string }) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [members, setMembers] = useState<Profile[]>([]);
+  const [draft, setDraft] = useState('');
+  const [friend, setFriend] = useState('');
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    const [m, p] = await Promise.all([
+      db.from('messages').select('id, body, created_at, profiles(*)').eq('group_id', group.id).order('id', { ascending: false }).limit(100),
+      db.from('group_members').select('profiles(*)').eq('group_id', group.id),
+    ]);
+    if (m.error || p.error) return setError((m.error ?? p.error)!.message);
+    setMessages((m.data as unknown as Message[]).reverse());
+    setMembers((p.data as unknown as { profiles: Profile }[]).map(x => x.profiles));
+  }, [group.id]);
+
+  useEffect(() => {
+    const filter = `group_id=eq.${group.id}`;
+    const live = db.channel(`group-${group.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter }, load)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_members', filter }, load)
+      .subscribe(() => load());
+    return () => { void db.removeChannel(live); };
+  }, [group.id, load]);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const body = draft.trim();
+    if (!body) return;
+    const { error } = await db.from('messages').insert({ group_id: group.id, body });
+    setError(error?.message ?? '');
+    if (!error) { setDraft(''); load(); }
+  }
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    const { error } = await db.rpc('add_member', { gid: group.id, friend: friend.trim() });
+    setError(error?.message ?? '');
+    if (!error) { setFriend(''); load(); }
+  }
+
+  return <main>
+    <div className="top"><b>{group.name}</b><span>{members.length} member(s)</span></div>
+    <div className="body">
+      <section className="chat">
+        <div className="messages">
+          {!messages.length && <p className="empty">No messages yet. Say hello.</p>}
+          {messages.map(m => <article key={m.id}><Avatar p={m.profiles} /><div>
+            <b>{m.profiles.username}</b><time>{new Date(m.created_at).toLocaleString()}</time><p>{m.body}</p>
+          </div></article>)}
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        <form className="composer" onSubmit={send}>
+          <input value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} placeholder={`Message ${group.name}`} aria-label="Message" />
+          <button>Send</button>
+        </form>
+      </section>
+      <aside className="members">
+        <h3>Members</h3>
+        {members.map(p => <div className="member" key={p.id}><Avatar p={p} /><b>{p.username}</b></div>)}
+        {group.owner === me && <form onSubmit={add}>
+          <input className="field" value={friend} onChange={e => setFriend(e.target.value)} placeholder="Friend’s username" aria-label="Friend’s username" />
+          <button className="primary">Add friend</button>
+        </form>}
+      </aside>
     </div>
-    <button className={voice ? 'join' : 'call'} disabled title={soon}>{voice ? 'Join' : 'Join Call'}</button>
+  </main>;
+}
+
+function Home({ me }: { me: string }) {
+  const [profile, setProfile] = useState<Profile>();
+  const [username, setUsername] = useState('');
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [selected, setSelected] = useState('');
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+
+  const load = useCallback(async () => {
+    const [p, g] = await Promise.all([
+      db.from('profiles').select('*').eq('id', me).single(),
+      db.from('groups').select('*').order('name'),
+    ]);
+    if (p.error || g.error) return setNote((p.error ?? g.error)!.message);
+    setProfile(p.data); setUsername(p.data.username); setGroups(g.data);
+  }, [me]);
+
+  useEffect(() => {
+    load();
+    const live = db.channel('my-groups')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_members', filter: `user_id=eq.${me}` }, load)
+      .subscribe();
+    return () => { void db.removeChannel(live); };
+  }, [me, load]);
+
+  async function saveName(e: FormEvent) {
+    e.preventDefault();
+    const { error } = await db.from('profiles').update({ username: username.trim().toLowerCase() }).eq('id', me);
+    setNote(error ? 'Use a free name: 3 to 30 letters, numbers or _' : 'Name saved');
+    if (!error) load();
+  }
+
+  async function upload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const path = `${me}/avatar`;
+    const up = await db.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
+    if (up.error) return setNote(up.error.message);
+    const url = `${db.storage.from('avatars').getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+    const { error } = await db.from('profiles').update({ avatar_url: url }).eq('id', me);
+    setNote(error?.message ?? 'Picture saved');
+    load();
+  }
+
+  async function create(e: FormEvent) {
+    e.preventDefault();
+    const { data, error } = await db.rpc('create_group', { group_name: name.trim() });
+    if (error) return setNote(error.message);
+    setName(''); await load(); setSelected(data);
+  }
+
+  const group = groups.find(g => g.id === selected);
+  return <div className="app">
+    <header className="titlebar">PingRoom</header>
+    <aside className="sidebar">
+      {profile && <div className="profile">
+        <label title="Change picture"><Avatar p={profile} /><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} /><small>Change picture</small></label>
+        <form onSubmit={saveName}><input className="field" value={username} onChange={e => setUsername(e.target.value)} aria-label="Username" /><button className="primary">Save name</button></form>
+      </div>}
+      <h2>Groups</h2>
+      {groups.map(g => <button key={g.id} className={`row ${g.id === selected ? 'on' : ''}`} onClick={() => setSelected(g.id)}>{g.name}</button>)}
+      <form className="profile" onSubmit={create}>
+        <input className="field" required maxLength={50} value={name} onChange={e => setName(e.target.value)} placeholder="New group name" aria-label="New group name" />
+        <button className="primary">Create group</button>
+      </form>
+      {note && <p className="error" role="status">{note}</p>}
+      <button className="row" onClick={() => db.auth.signOut()}>Log out</button>
+    </aside>
+    {group ? <Chat key={group.id} group={group} me={me} /> : <main><p className="messages empty">Pick a group, or create one.</p></main>}
   </div>;
 }
 
 function App() {
-  const [channel, setChannel] = useState('general');
-  const [showMembers, setShowMembers] = useState(true);
-  const [draft, setDraft] = useState('');
-  const [history, setHistory] = useState<Record<string, Message[]>>({ general: seed });
-  const messages = history[channel] ?? [];
-
-  const send = () => {
-    const text = draft.trim();
-    if (!text) return;
-    const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    setHistory(h => ({ ...h, [channel]: [...(h[channel] ?? []), { id: Date.now(), author: 'Medhat', time, text }] }));
-    setDraft('');
-  };
-
-  return <div className="app">
-    <header className="titlebar"><span className="logo"><AudioLines size={16} /></span>PingRoom</header>
-    <nav className="rail" aria-label="Servers">
-      {[AudioLines, Plus, Compass, Gamepad2, null, Plane, Plus].map((Icon, i) =>
-        <button key={i} className={i ? '' : 'active'} aria-label={`Server ${i + 1}`}>{Icon ? <Icon /> : 'N'}</button>)}
-    </nav>
-    <aside className="sidebar">
-      <div className="banner"><ChevronDown /><h1>PingRoom</h1><p>Connect. Chat. Meet.</p></div>
-      <button className="row browse"><LayoutGrid size={18} />Browse Channels<kbd>⌘K</kbd></button>
-      <h2>Text channels</h2>
-      {channels.map(c => <button key={c} className={`row ${c === channel ? 'on' : ''}`} onClick={() => setChannel(c)}><Hash size={17} />{c}</button>)}
-      <h2>Voice channels</h2>
-      {rooms.map(([r, n]) => <button key={r} className="row" title={soon}><Volume2 size={17} />{r}<kbd>0{n} / 10</kbd></button>)}
-    </aside>
-    <div className="me"><Avatar name="Medhat" dot="#22c55e" /><div><b>Medhat</b><small>Online</small></div><MicOff size={19} /><Headphones size={19} /><Settings size={19} /></div>
-    <main>
-      <div className="top"><Hash /><b>{channel}</b><span>Chat about anything here!</span>
-        <Bell size={20} /><Pin size={20} />
-        <button onClick={() => setShowMembers(v => !v)} aria-label="Toggle members"><Users size={20} /></button>
-        <label><Search size={16} /><input placeholder="Search..." aria-label="Search" /></label><CircleHelp size={22} />
-      </div>
-      <div className="body">
-        <section className="chat">
-          <div className="messages">
-            {!messages.length && <p className="empty">No messages in #{channel} yet. Say hello.</p>}
-            {messages.map(m => <article key={m.id}><Avatar name={m.author} /><div>
-              <b style={{ color: members.find(x => x.name === m.author)?.color }}>{m.author}</b><time>Today at {m.time}</time>
-              {m.text && <p>{m.text}</p>}{m.card && <Card kind={m.card} />}
-            </div></article>)}
-          </div>
-          <div className="composer"><Plus />
-            <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && send()} placeholder={`Message #${channel}...`} aria-label="Message" />
-            <Gift /><b>GIF</b><Smile />
-            <button onClick={send} aria-label="Send"><SendHorizontal color="#6d6bff" /></button>
-          </div>
-        </section>
-        {showMembers && <aside className="members">
-          <h3>Members — {members.length}</h3>
-          {members.map(m => <div key={m.name} className={`member ${m.status === 'Offline' ? 'off' : ''}`}><Avatar name={m.name} dot={m.dot} /><div><b style={{ color: m.color }}>{m.name}{m.name === 'Medhat' && ' 👑'}</b><small>{m.status}</small></div></div>)}
-          <h3>Quick Actions</h3>
-          {([[Video, 'Start a Meeting'], [ServerCog, 'Create Server'], [CalendarDays, 'Schedule Meeting']] as const).map(([Icon, t]) =>
-            <button key={t} className="action" disabled title={soon}><Icon size={18} />{t}</button>)}
-        </aside>}
-      </div>
-    </main>
-  </div>;
+  const [user, setUser] = useState<string | null>();
+  const [reset, setReset] = useState(recovering);
+  useEffect(() => {
+    const { data } = db.auth.onAuthStateChange((_event, session) => setUser(session?.user.id ?? null));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  if (user === undefined) return null;
+  if (user && reset) return <Login start="reset" onDone={() => setReset(false)} />;
+  return user ? <Home key={user} me={user} /> : <Login />;
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

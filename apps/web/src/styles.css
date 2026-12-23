@@ -32,3 +32,27 @@ main{grid-column:3;grid-row:2/4;background:var(--bg);display:flex;flex-direction
 .action{display:flex;gap:22px;align-items:center;width:100%;padding:12px 32px;margin-bottom:8px;border-radius:10px;background:var(--side)}
 @media(max-width:1200px){.members{display:none}.app{grid-template-columns:72px 240px minmax(0,1fr)}.top>span{visibility:hidden}}
 @media(max-width:760px){.sidebar,.me,.rail,.top label{display:none}main{grid-column:1/-1}}
+/* auth styles */
+.app{grid-template:48px minmax(0,1fr)/300px minmax(0,1fr)}
+.sidebar{grid-column:1;grid-row:2}main{grid-column:2;grid-row:2}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login form{display:flex;flex-direction:column;gap:12px;width:min(360px,100%);padding:32px;background:var(--side);border-radius:14px}
+.login input,.field{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:6px}
+.primary{width:100%;padding:10px;border-radius:8px;background:var(--accent)}
+.profile{padding:16px}.profile label{display:flex;align-items:center;gap:12px;margin-bottom:10px;cursor:pointer}
+.profile input[type=file]{position:absolute;opacity:0;width:1px}.profile label:focus-within{outline:2px solid #8b80ff}
+.avatar{background:var(--accent);overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover}
+.error{color:#ffb4b4;padding:6px 20px}
+@media(max-width:1200px){.app{grid-template-columns:260px minmax(0,1fr)}}
+@media(max-width:760px){.app{grid-template:48px auto minmax(0,1fr)/100%}.sidebar{display:block;max-height:35vh}main{grid-column:1;grid-row:3}}
+/* login card styles */
+.login{background:radial-gradient(circle at 85% 0,#2d3fc4,transparent 55%),linear-gradient(160deg,#261a75,#19064a)}
+.auth-card{display:flex;gap:40px;width:min(784px,100%);padding:32px;background:#2f2e37;border-radius:8px;box-shadow:0 12px 40px #0006}
+.login .auth-card form{flex:1;width:auto;padding:0;gap:0;background:none}
+.auth-card h1{text-align:center;font-size:24px}.auth-card form>p:first-of-type{text-align:center;color:#c9c8d4;margin:6px 0 22px}
+.auth-card label{font-size:13px;font-weight:700}.login .auth-card input{display:block;margin:8px 0 18px;padding:11px;font-size:15px;font-weight:400;background:#22212a}
+.link{color:#98a6ff;align-self:flex-start;font-size:14px}.auth-card .primary{margin-top:18px;padding:12px;background:#5865f2;font-weight:600}
+.switch{margin-top:8px;font-size:14px;color:#a9a8b6}.auth-card [role=status]{margin-top:12px}
+.auth-side{width:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.auth-side span{display:grid;place-items:center;width:176px;height:176px;margin-bottom:14px;border-radius:40px;background:linear-gradient(135deg,#7c3aed,#4338ca)}
+@media(max-width:760px){.auth-side{display:none}.auth-card{width:min(440px,100%)}}
