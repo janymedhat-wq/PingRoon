@@ -1,0 +1,58 @@
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { db } from './supabase';
+
+const emojis = '😀 😂 🤣 😊 😍 😎 🤔 😅 😭 😡 😴 🥳 👍 👎 👏 🙏 💪 👀 🔥 ✨ 🎉 ❤️ 💔 💯 🚀 🎮 📚 ✅ ❌ 👋'.split(' ');
+
+export function Attachment({ path, name }: { path: string; name: string }) {
+  const [url, setUrl] = useState('');
+  const image = /\.(png|jpe?g|gif|webp)$/i.test(path);
+  useEffect(() => {
+    db.storage.from('attachments').createSignedUrl(path, 3600, image ? undefined : { download: name })
+      .then(({ data }) => setUrl(data?.signedUrl ?? ''));
+  }, [path, name, image]);
+  if (!url) return <small>{name}</small>;
+  return image ? <img className="shared" src={url} alt={name} /> : <a className="file" href={url}>📎 {name}</a>;
+}
+
+export function Composer({ groupId, onSent, onError }: { groupId: string; onSent: () => void; onError: (m: string) => void }) {
+  const [draft, setDraft] = useState('');
+  const [file, setFile] = useState<File>();
+  const [picker, setPicker] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  function choose(e: ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (picked && picked.size > 10485760) return onError('Files must be 10 MB or smaller');
+    setFile(picked);
+  }
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const body = draft.trim();
+    if (busy || (!body && !file)) return;
+    setBusy(true); onError('');
+    let path: string | null = null;
+    if (file) {
+      const ext = /\.[a-z0-9]{1,8}$/i.exec(file.name)?.[0].toLowerCase() ?? '';
+      path = `${groupId}/${crypto.randomUUID()}${ext}`;
+      const up = await db.storage.from('attachments').upload(path, file);
+      if (up.error) { setBusy(false); return onError(up.error.message); }
+    }
+    const { error } = await db.from('messages').insert({ group_id: groupId, body, ...(file && { file_path: path, file_name: file.name }) });
+    setBusy(false);
+    if (error) return onError(error.message);
+    setDraft(''); setFile(undefined); setPicker(false); onSent();
+  }
+
+  return <div className="write">
+    {picker && <div className="emojis">{emojis.map(x => <button type="button" key={x} onClick={() => setDraft(d => d + x)}>{x}</button>)}</div>}
+    {file && <p className="picked">📎 {file.name} <button type="button" onClick={() => setFile(undefined)}>Remove</button></p>}
+    <form className="composer" onSubmit={send}>
+      <label className="attach" title="Attach a file">📎<input type="file" aria-label="Attach a file" onChange={choose} /></label>
+      <input value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} placeholder="Write a message" aria-label="Message" />
+      <button type="button" onClick={() => setPicker(!picker)} aria-label="Emojis">😊</button>
+      <button disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
+    </form>
+  </div>;
+}

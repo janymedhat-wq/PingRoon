@@ -73,3 +73,9 @@ main{grid-column:3;grid-row:2/4}
 /* call styles */
 .call-button{padding:8px 18px;border-radius:20px;background:#23964f;font-weight:600}
 .call-screen{position:fixed;inset:48px 0 0;z-index:20;background:#111}.call-screen>div{height:100%}
+/* chat styles */
+.emojis{display:flex;flex-wrap:wrap;gap:4px;margin:0 16px 0 24px;padding:10px;background:var(--panel);border-radius:10px}
+.emojis button{font-size:22px;width:36px;height:36px}
+.picked{margin:0 24px;font-size:13px}.picked button,.file{color:#98a6ff}
+.attach{cursor:pointer}.attach input{position:absolute;opacity:0;width:1px}.attach:focus-within{outline:2px solid #8b80ff}
+.shared{display:block;max-width:min(360px,100%);max-height:300px;margin-top:8px;border-radius:10px}

@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { Attachment, Composer } from './Composer';
 import { Call } from './Call';
 import { Friends } from './Friends';
 import { db, recovering, type Group, type Message, type Profile } from './supabase';
@@ -13,13 +14,12 @@ function Avatar({ p }: { p: Profile }) {
 function Chat({ group, me }: { group: Group; me: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [members, setMembers] = useState<Profile[]>([]);
-  const [draft, setDraft] = useState('');
   const [friend, setFriend] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     const [m, p] = await Promise.all([
-      db.from('messages').select('id, body, created_at, profiles(*)').eq('group_id', group.id).order('id', { ascending: false }).limit(100),
+      db.from('messages').select('id, body, created_at, file_path, file_name, profiles(*)').eq('group_id', group.id).order('id', { ascending: false }).limit(100),
       db.from('group_members').select('profiles(*)').eq('group_id', group.id),
     ]);
     if (m.error || p.error) return setError((m.error ?? p.error)!.message);
@@ -36,15 +36,6 @@ function Chat({ group, me }: { group: Group; me: string }) {
     return () => { void db.removeChannel(live); };
   }, [group.id, load]);
 
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    const body = draft.trim();
-    if (!body) return;
-    const { error } = await db.from('messages').insert({ group_id: group.id, body });
-    setError(error?.message ?? '');
-    if (!error) { setDraft(''); load(); }
-  }
-
   async function add(e: FormEvent) {
     e.preventDefault();
     const { error } = await db.rpc('add_member', { gid: group.id, friend: friend.trim() });
@@ -59,14 +50,11 @@ function Chat({ group, me }: { group: Group; me: string }) {
         <div className="messages">
           {!messages.length && <p className="empty">No messages yet. Say hello.</p>}
           {messages.map(m => <article key={m.id}><Avatar p={m.profiles} /><div>
-            <b>{m.profiles.username}</b><time>{new Date(m.created_at).toLocaleString()}</time><p>{m.body}</p>
+            <b>{m.profiles.username}</b><time>{new Date(m.created_at).toLocaleString()}</time><p>{m.body}</p>{m.file_path && <Attachment path={m.file_path} name={m.file_name ?? 'file'} />}
           </div></article>)}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <form className="composer" onSubmit={send}>
-          <input value={draft} maxLength={2000} onChange={e => setDraft(e.target.value)} placeholder={`Message ${group.name}`} aria-label="Message" />
-          <button>Send</button>
-        </form>
+        <Composer groupId={group.id} onSent={load} onError={setError} />
       </section>
       <aside className="members">
         <h3>Members</h3>
