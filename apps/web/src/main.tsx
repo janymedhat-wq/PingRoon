@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { Call } from './Call';
 import { Friends } from './Friends';
 import { db, recovering, type Group, type Message, type Profile } from './supabase';
 import './styles.css';
@@ -52,7 +53,7 @@ function Chat({ group, me }: { group: Group; me: string }) {
   }
 
   return <main>
-    <div className="top"><b>{group.name}</b><span>{members.length} member(s)</span></div>
+    <div className="top"><b>{group.name}</b><span>{members.length} member(s)</span><Call groupId={group.id} /></div>
     <div className="body">
       <section className="chat">
         <div className="messages">

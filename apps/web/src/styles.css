@@ -70,3 +70,6 @@ main{grid-column:3;grid-row:2/4}
 .find{width:calc(100% - 20px);margin:10px}.hint{padding:0 20px;color:var(--muted);font-size:13px}
 .page{flex:1;overflow:auto;padding:16px}.page>*{max-width:520px}
 @media(max-width:760px){.app{grid-template:48px minmax(0,1fr) 64px/64px 150px minmax(0,1fr)}.members{display:none}}
+/* call styles */
+.call-button{padding:8px 18px;border-radius:20px;background:#23964f;font-weight:600}
+.call-screen{position:fixed;inset:48px 0 0;z-index:20;background:#111}.call-screen>div{height:100%}
