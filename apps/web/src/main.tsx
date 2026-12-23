@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { Friends } from './Friends';
 import { db, recovering, type Group, type Message, type Profile } from './supabase';
 import './styles.css';
 
@@ -70,7 +71,7 @@ function Chat({ group, me }: { group: Group; me: string }) {
         <h3>Members</h3>
         {members.map(p => <div className="member" key={p.id}><Avatar p={p} /><b>{p.username}</b></div>)}
         {group.owner === me && <form onSubmit={add}>
-          <input className="field" value={friend} onChange={e => setFriend(e.target.value)} placeholder="Friend’s username" aria-label="Friend’s username" />
+          <input list="friends" className="field" value={friend} onChange={e => setFriend(e.target.value)} placeholder="Friend’s username" aria-label="Friend’s username" />
           <button className="primary">Add friend</button>
         </form>}
       </aside>
@@ -137,6 +138,7 @@ function Home({ me }: { me: string }) {
         <label title="Change picture"><Avatar p={profile} /><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} /><small>Change picture</small></label>
         <form onSubmit={saveName}><input className="field" value={username} onChange={e => setUsername(e.target.value)} aria-label="Username" /><button className="primary">Save name</button></form>
       </div>}
+      <Friends me={me} />
       <h2>Groups</h2>
       {groups.map(g => <button key={g.id} className={`row ${g.id === selected ? 'on' : ''}`} onClick={() => setSelected(g.id)}>{g.name}</button>)}
       <form className="profile" onSubmit={create}>
