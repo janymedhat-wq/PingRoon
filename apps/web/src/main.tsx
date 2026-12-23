@@ -82,27 +82,44 @@ function Chat({ group, me }: { group: Group; me: string }) {
 function Home({ me }: { me: string }) {
   const [profile, setProfile] = useState<Profile>();
   const [username, setUsername] = useState('');
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [selected, setSelected] = useState('');
+  const [groups, setGroups] = useState<(Group & { dm_key: string | null })[]>([]);
+  const [friends, setFriends] = useState<Profile[]>([]);
+  const [view, setView] = useState('friends');
+  const [dm, setDm] = useState<Group>();
+  const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
 
   const load = useCallback(async () => {
-    const [p, g] = await Promise.all([
+    const [p, g, f] = await Promise.all([
       db.from('profiles').select('*').eq('id', me).single(),
       db.from('groups').select('*').order('name'),
+      db.from('friendships').select('requester:profiles!friendships_requester_fkey(*), addressee:profiles!friendships_addressee_fkey(*)').eq('accepted', true),
     ]);
-    if (p.error || g.error) return setNote((p.error ?? g.error)!.message);
-    setProfile(p.data); setUsername(p.data.username); setGroups(g.data);
+    const error = p.error ?? g.error ?? f.error;
+    if (error) return setNote(error.message);
+    setProfile(p.data); setUsername(p.data.username); setGroups(g.data ?? []);
+    setFriends((f.data as unknown as { requester: Profile; addressee: Profile }[]).map(r => r.requester.id === me ? r.addressee : r.requester));
   }, [me]);
 
   useEffect(() => {
     load();
-    const live = db.channel('my-groups')
+    const live = db.channel('home')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_members', filter: `user_id=eq.${me}` }, load)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'friendships' }, load)
       .subscribe();
-    return () => { void db.removeChannel(live); };
+    window.addEventListener('focus', load);
+    return () => { window.removeEventListener('focus', load); void db.removeChannel(live); };
   }, [me, load]);
+
+  const show = (next: string) => { setView(next); setNote(''); load(); };
+
+  async function openDm(friend: Profile) {
+    const { data, error } = await db.rpc('open_dm', { friend: friend.id });
+    if (error) return setNote(error.message);
+    setDm({ id: data, name: friend.username, owner: '' });
+    show(data);
+  }
 
   async function saveName(e: FormEvent) {
     e.preventDefault();
@@ -127,28 +144,47 @@ function Home({ me }: { me: string }) {
     e.preventDefault();
     const { data, error } = await db.rpc('create_group', { group_name: name.trim() });
     if (error) return setNote(error.message);
-    setName(''); await load(); setSelected(data);
+    setName(''); show(data);
   }
 
-  const group = groups.find(g => g.id === selected);
+  const servers = groups.filter(g => !g.dm_key);
+  const group = dm?.id === view ? dm : servers.find(g => g.id === view);
   return <div className="app">
     <header className="titlebar">PingRoom</header>
+    <nav className="rail" aria-label="Groups">
+      <button className={view === 'friends' ? 'active' : ''} onClick={() => show('friends')} title="Home">PR</button>
+      {servers.map(g => <button key={g.id} className={view === g.id ? 'active' : ''} onClick={() => show(g.id)} title={g.name}>{g.name.slice(0, 2).toUpperCase()}</button>)}
+      <button onClick={() => show('new')} title="Create group">+</button>
+    </nav>
     <aside className="sidebar">
-      {profile && <div className="profile">
-        <label title="Change picture"><Avatar p={profile} /><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} /><small>Change picture</small></label>
-        <form onSubmit={saveName}><input className="field" value={username} onChange={e => setUsername(e.target.value)} aria-label="Username" /><button className="primary">Save name</button></form>
-      </div>}
-      <Friends me={me} />
-      <h2>Groups</h2>
-      {groups.map(g => <button key={g.id} className={`row ${g.id === selected ? 'on' : ''}`} onClick={() => setSelected(g.id)}>{g.name}</button>)}
-      <form className="profile" onSubmit={create}>
-        <input className="field" required maxLength={50} value={name} onChange={e => setName(e.target.value)} placeholder="New group name" aria-label="New group name" />
-        <button className="primary">Create group</button>
-      </form>
-      {note && <p className="error" role="status">{note}</p>}
-      <button className="row" onClick={() => db.auth.signOut()}>Log out</button>
+      <input className="field find" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" aria-label="Find a conversation" />
+      <button className={`row ${view === 'friends' ? 'on' : ''}`} onClick={() => show('friends')}>👥 Friends</button>
+      <h2>Direct messages</h2>
+      {friends.filter(f => f.username.includes(search.toLowerCase())).map(f =>
+        <button key={f.id} className={`row ${group === dm && dm?.name === f.username ? 'on' : ''}`} onClick={() => openDm(f)}><Avatar p={f} />{f.username}</button>)}
+      {!friends.length && <p className="hint">Add a friend to start chatting.</p>}
+      <datalist id="friends">{friends.map(f => <option key={f.id} value={f.username} />)}</datalist>
     </aside>
-    {group ? <Chat key={group.id} group={group} me={me} /> : <main><p className="messages empty">Pick a group, or create one.</p></main>}
+    <div className="me">
+      {profile && <><Avatar p={profile} /><div><b>{profile.username}</b></div></>}
+      <button onClick={() => show('settings')} aria-label="Settings" title="Settings">⚙️</button>
+    </div>
+    {group ? <Chat key={group.id} group={group} me={me} /> : <main>
+      <div className="top"><b>{view === 'settings' ? 'Settings' : view === 'new' ? 'Create a group' : 'Friends'}</b></div>
+      <div className="page">
+        {view === 'friends' && <Friends me={me} />}
+        {view === 'new' && <form onSubmit={create}>
+          <input className="field" required maxLength={50} value={name} onChange={e => setName(e.target.value)} placeholder="Group name" aria-label="Group name" />
+          <button className="primary">Create group</button>
+        </form>}
+        {view === 'settings' && profile && <div className="profile">
+          <label><Avatar p={profile} /><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={upload} /><small>Change picture</small></label>
+          <form onSubmit={saveName}><input className="field" value={username} onChange={e => setUsername(e.target.value)} aria-label="Username" /><button className="primary">Save name</button></form>
+          <button className="row" onClick={() => db.auth.signOut()}>Log out</button>
+        </div>}
+        {note && <p className="error" role="status">{note}</p>}
+      </div>
+    </main>}
   </div>;
 }
 
