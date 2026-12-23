@@ -1,0 +1,2 @@
+{"name":"@pingroom/desktop","private":true,"main":"src/main.cjs",
+"scripts":{"dev":"electron ."},"devDependencies":{"electron":"45.8.2"}}

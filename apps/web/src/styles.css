@@ -1,0 +1,34 @@
+:root{--bg:#1a1924;--side:#1f1e2b;--rail:#15141d;--panel:#282736;--line:#2e2d3d;--muted:#9a99ab;--accent:#5b4bf0;font:15px "Segoe UI",system-ui,sans-serif;color:#ececf4;color-scheme:dark}
+*{box-sizing:border-box;margin:0}body{background:var(--rail)}
+button,input{font:inherit;color:inherit;background:none;border:0}button{cursor:pointer}button:disabled{cursor:not-allowed}:focus-visible{outline:2px solid #8b80ff}
+.app{display:grid;height:100vh;grid-template:48px minmax(0,1fr) 92px/96px 300px minmax(0,1fr)}
+.titlebar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding-left:20px;font-weight:700;-webkit-app-region:drag}
+.logo,.tile{display:grid;place-items:center;background:linear-gradient(135deg,#7c3aed,#4338ca);border-radius:8px}.logo{width:26px;height:26px}
+.rail{grid-row:2/4;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:22px}
+.rail button{width:56px;height:56px;border-radius:50%;background:var(--side);display:grid;place-items:center;flex:none}.rail .active{border-radius:16px;background:var(--accent)}
+.sidebar{background:var(--side);border-radius:12px 0 0;overflow:auto;border-right:1px solid var(--line);padding-bottom:10px}
+.banner{height:182px;padding:22px 28px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;background:radial-gradient(circle at 90% 85%,#4c3a9e 0 30%,transparent 62%),#1d1a3a}
+.banner svg{position:absolute;top:22px;right:18px}.banner h1{font-size:26px}.banner p{font-size:14px}
+h2{font-size:13px;color:var(--muted);margin:20px 20px 8px}
+.row{display:flex;align-items:center;gap:14px;width:calc(100% - 20px);margin:1px 10px;padding:9px 14px;border-radius:8px;color:#b9b8c9;text-align:left}
+.row:hover,.row.on{background:var(--panel);color:#fff}.browse{margin-top:12px;background:var(--panel)}
+kbd{margin-left:auto;font:12px inherit;background:#2b2a3a;padding:2px 8px;border-radius:8px}
+.me{grid-column:2;grid-row:3;display:flex;align-items:center;gap:14px;padding:0 18px;background:var(--side);border-top:1px solid var(--line)}.me div{flex:1}
+small{display:block;color:var(--muted);font-size:13px}
+main{grid-column:3;grid-row:2/4;background:var(--bg);display:flex;flex-direction:column;min-height:0}
+.top{height:70px;flex:none;display:flex;align-items:center;gap:18px;padding:0 22px;border-bottom:1px solid var(--line)}.top>b{font-size:20px}.top>span{color:var(--muted);flex:1;white-space:nowrap;overflow:hidden}
+.top label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:9px 14px;width:min(340px,25vw)}.top input{width:100%}
+.body{flex:1;display:flex;min-height:0}.chat{flex:1;display:flex;flex-direction:column;min-width:0}
+.messages{flex:1;overflow:auto;padding:18px 20px}article{display:flex;gap:24px;margin-bottom:22px}article time{margin-left:12px;font-size:13px;color:var(--muted)}article p{margin-top:5px;overflow-wrap:anywhere}.empty{color:var(--muted)}
+.avatar{position:relative;flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.avatar i{position:absolute;right:0;bottom:0;width:14px;height:14px;border-radius:50%;border:2px solid var(--bg)}
+.card{display:flex;align-items:center;gap:24px;margin-top:10px;padding:20px 24px;width:min(550px,100%);border:1px solid var(--line);border-radius:14px;background:#22212f}
+.card.video{width:min(650px,100%);background:var(--panel)}.card>div{flex:1}.tile{width:74px;height:74px;flex:none}.video .tile{width:58px;height:58px}
+.stack{display:flex;gap:14px;margin-top:10px}.stack .avatar{width:38px;height:38px}
+.join,.call{padding:9px 24px;border-radius:20px;font-weight:600;background:#23964f}.call{background:var(--rail)}
+.composer{display:flex;align-items:center;gap:20px;margin:10px 16px 30px 24px;padding:18px;background:var(--side);border:1px solid var(--line);border-radius:14px}.composer input{flex:1;min-width:0}
+.members{width:292px;flex:none;border-left:1px solid var(--line);padding:30px 22px;overflow:auto}h3{font-size:15px;margin:0 0 14px}
+.member{display:flex;gap:26px;align-items:center;margin-bottom:12px}.member.off{opacity:.5}
+.action{display:flex;gap:22px;align-items:center;width:100%;padding:12px 32px;margin-bottom:8px;border-radius:10px;background:var(--side)}
+@media(max-width:1200px){.members{display:none}.app{grid-template-columns:72px 240px minmax(0,1fr)}.top>span{visibility:hidden}}
+@media(max-width:760px){.sidebar,.me,.rail,.top label{display:none}main{grid-column:1/-1}}
