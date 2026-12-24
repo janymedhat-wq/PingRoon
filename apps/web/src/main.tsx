@@ -62,7 +62,7 @@ function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; ans
     </div>
     <div className="body">
       <section className="chat">
-        <MessageList me={me} all={messages as Msg[]} messages={(messages as Msg[]).filter(m => m.body.toLowerCase().includes(find.toLowerCase()))} onReply={setReply} onChanged={changed} onError={setError} />
+        <MessageList groupId={group.id} me={me} all={messages as Msg[]} messages={(messages as Msg[]).filter(m => m.body.toLowerCase().includes(find.toLowerCase()))} onReply={setReply} onChanged={changed} onError={setError} />
         {typing && <small className="typing">{typing} is typing…</small>}
         {error && <p className="error" role="alert">{error}</p>}
         <Composer replyTo={reply} onCancelReply={() => setReply(undefined)} onTyping={() => ping(members.find(p => p.id === me)?.username ?? 'Someone')} groupId={group.id} onSent={load} onError={setError} />

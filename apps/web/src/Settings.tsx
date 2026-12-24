@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { db } from './supabase';
+import { setTheme, themes } from './Fun';
 
 export function Settings({ me, onSaved }: { me: string; onSaved: () => void }) {
   const [username, setUsername] = useState('');
@@ -41,6 +42,7 @@ export function Settings({ me, onSaved }: { me: string; onSaved: () => void }) {
   }
 
   return <div className="settings">
+    <section><h3>Theme</h3><div className="themes">{themes.map(t => <button key={t} onClick={() => setTheme(t)}>{t}</button>)}</div></section>
     {note && <p role="status">{note}</p>}
     <section><h3>Profile picture</h3>
       <label className="pick"><span className="avatar">{picture ? <img src={picture} alt="" /> : username[0]?.toUpperCase()}</span>Change picture

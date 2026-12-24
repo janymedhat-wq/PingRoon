@@ -1,16 +1,19 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { db } from './supabase';
+import { Extras } from './Fun';
 
 const emojis = '😀 😂 🤣 😊 😍 😎 🤔 😅 😭 😡 😴 🥳 👍 👎 👏 🙏 💪 👀 🔥 ✨ 🎉 ❤️ 💔 💯 🚀 🎮 📚 ✅ ❌ 👋'.split(' ');
 
 export function Attachment({ path, name }: { path: string; name: string }) {
   const [url, setUrl] = useState('');
+  const audio = /\.weba$/i.test(path);
   const image = /\.(png|jpe?g|gif|webp)$/i.test(path);
   useEffect(() => {
     db.storage.from('attachments').createSignedUrl(path, 3600, image ? undefined : { download: name })
       .then(({ data }) => setUrl(data?.signedUrl ?? ''));
   }, [path, name, image]);
   if (!url) return <small>{name}</small>;
+  if (audio) return <audio controls src={url.replace(/([?&])download=[^&]*/, '$1')} />;
   return image ? <img className="shared" src={url} alt={name} /> : <a className="file" href={url}>📎 {name}</a>;
 }
 
@@ -25,6 +28,12 @@ export function Composer({ groupId, onSent, onError, replyTo, onCancelReply, onT
     e.target.value = '';
     if (picked && picked.size > 10485760) return onError('Files must be 10 MB or smaller');
     setFile(picked);
+  }
+
+  async function sendText(body: string) {
+    const { error } = await db.from('messages').insert({ group_id: groupId, body, reply_to: replyTo?.id });
+    onError(error?.message ?? '');
+    if (!error) { onCancelReply(); onSent(); }
   }
 
   async function send(e: FormEvent) {
@@ -49,6 +58,7 @@ export function Composer({ groupId, onSent, onError, replyTo, onCancelReply, onT
     {picker && <div className="emojis">{emojis.map(x => <button type="button" key={x} onClick={() => setDraft(d => d + x)}>{x}</button>)}</div>}
     {file && <p className="picked">📎 {file.name} <button type="button" onClick={() => setFile(undefined)}>Remove</button></p>}
     {replyTo && <p className="picked">↪ Replying to “{replyTo.body.slice(0, 60)}” <button type="button" onClick={onCancelReply}>Cancel</button></p>}
+    <Extras groupId={groupId} onFile={setFile} onType={t => setDraft(d => d + t)} onSend={sendText} onError={onError} />
     <form className="composer" onSubmit={send}>
       <label className="attach" title="Attach a file">📎<input type="file" aria-label="Attach a file" onChange={choose} /></label>
       <input value={draft} maxLength={2000} onChange={e => { setDraft(e.target.value); onTyping(); }} placeholder="Write a message" aria-label="Message" />

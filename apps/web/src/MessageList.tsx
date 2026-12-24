@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from './Avatar';
 import { Attachment } from './Composer';
+import { Body, useEmojis } from './Fun';
 import { db, type Message } from './supabase';
 
 export type Msg = Message & { user_id: string; reply_to: number | null; edited_at: string | null; pinned: boolean; reactions: { user_id: string; emoji: string }[] };
@@ -28,12 +29,13 @@ export function useLive(groupId: string, reload: () => void) {
   return { typing, ping, changed };
 }
 
-type Props = { me: string; messages: Msg[]; all: Msg[]; onReply: (m: Msg) => void; onChanged: () => void; onError: (e: string) => void };
+type Props = { groupId: string; me: string; messages: Msg[]; all: Msg[]; onReply: (m: Msg) => void; onChanged: () => void; onError: (e: string) => void };
 
-export function MessageList({ me, messages, all, onReply, onChanged, onError }: Props) {
+export function MessageList({ groupId, me, messages, all, onReply, onChanged, onError }: Props) {
   const [editing, setEditing] = useState(0);
   const [text, setText] = useState('');
   const [pins, setPins] = useState(false);
+  const [emojis] = useEmojis(groupId, all.length);
   const pinned = all.filter(m => m.pinned).length;
 
   async function done(request: PromiseLike<{ error: { message: string } | null }>) {
@@ -66,9 +68,14 @@ export function MessageList({ me, messages, all, onReply, onChanged, onError }: 
         <b>{m.profiles.username}</b><time>{new Date(m.created_at).toLocaleString()}{m.edited_at && ' (edited)'}{m.pinned && ' 📌'}</time>
         {editing === m.id
           ? <input className="field" autoFocus aria-label="Edit message" maxLength={2000} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(m); if (e.key === 'Escape') setEditing(0); }} />
-          : <p>{m.body}</p>}
+          : <Body body={m.body} emojis={emojis} votes={m.reactions} me={me} onVote={async option => {
+              const mine = m.reactions.some(r => r.user_id === me && r.emoji === option);
+              const { error } = await db.from('reactions').delete().match({ message_id: m.id, user_id: me }).like('emoji', 'p_');
+              if (error) return onError(error.message);
+              if (mine) onChanged(); else done(db.from('reactions').insert({ message_id: m.id, emoji: option }));
+            }} />}
         {m.file_path && <Attachment path={m.file_path} name={m.file_name ?? 'file'} />}
-        <div className="reacts">{[...new Set(m.reactions.map(r => r.emoji))].map(e =>
+        <div className="reacts">{[...new Set(m.reactions.map(r => r.emoji).filter(e => !/^p\d$/.test(e)))].map(e =>
           <button key={e} className={m.reactions.some(r => r.emoji === e && r.user_id === me) ? 'mine' : ''} onClick={() => react(m, e)}>{e} {m.reactions.filter(r => r.emoji === e).length}</button>)}</div>
         <div className="tools">
           {['👍', '❤️', '😂'].map(e => <button key={e} onClick={() => react(m, e)}>{e}</button>)}
