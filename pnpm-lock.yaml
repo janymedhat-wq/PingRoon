@@ -29,6 +29,9 @@ importers:
       livekit-server-sdk:
         specifier: 2.21.0
         version: 2.21.0
+      tsx:
+        specifier: 4.19.2
+        version: 4.19.2
     devDependencies:
       '@types/node':
         specifier: 22.10.5
@@ -1979,7 +1982,6 @@ snapshots:
       '@esbuild/win32-arm64': 0.23.1
       '@esbuild/win32-ia32': 0.23.1
       '@esbuild/win32-x64': 0.23.1
-    optional: true
 
   esbuild@0.24.2:
     optionalDependencies:
@@ -2083,7 +2085,6 @@ snapshots:
   get-tsconfig@4.14.8:
     dependencies:
       resolve-pkg-maps: 1.0.0
-    optional: true
 
   glob@14.0.9:
     dependencies:
@@ -2243,8 +2244,7 @@ snapshots:
 
   require-from-string@2.0.2: {}
 
-  resolve-pkg-maps@1.0.0:
-    optional: true
+  resolve-pkg-maps@1.0.0: {}
 
   ret@0.5.1: {}
 
@@ -2348,7 +2348,6 @@ snapshots:
       get-tsconfig: 4.14.8
     optionalDependencies:
       fsevents: 2.3.3
-    optional: true
 
   turbo-darwin-64@2.3.3:
     optional: true
