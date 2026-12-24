@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { GroupSettings } from './GroupSettings';
 import { badge, NotifyButton, useUnread } from './Unread';
 import { MessageList, useLive, type Msg } from './MessageList';
 import { Avatar } from './Avatar';
@@ -14,7 +15,7 @@ import { Friends } from './Friends';
 import { db, recovering, type Group, type Message, type Profile } from './supabase';
 import './styles.css';
 
-function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; answer?: Ring; onAnswered: () => void }) {
+function Chat({ group, me, answer, onAnswered, onGroupChanged, onLeft }: { onGroupChanged: () => void; onLeft: () => void; group: Group; me: string; answer?: Ring; onAnswered: () => void }) {
   const [panel, setPanel] = useState(true);
   const [find, setFind] = useState('');
   const [reply, setReply] = useState<Msg>();
@@ -57,6 +58,7 @@ function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; ans
     <div className="top">
       {isDm && members.filter(p => p.id !== me).map(p => <Avatar key={p.id} p={p} />)}
       <b>{group.name}</b><span>{isDm ? '' : `${members.length} members`}</span>
+      {!isDm && <GroupSettings group={group} me={me} members={members} onChanged={() => { load(); onGroupChanged(); }} onLeft={onLeft} />}
       <Call groupId={group.id} answer={answer} onAnswered={onAnswered} />
       <button onClick={() => setPanel(!panel)} title="Members" aria-label="Members"><Users size={20} /></button>
       <label><Search size={16} /><input value={find} onChange={e => setFind(e.target.value)} placeholder="Search messages" aria-label="Search messages" /></label>
@@ -158,7 +160,7 @@ function Home({ me }: { me: string }) {
     <CallAlert me={me} onJoin={(ring, name, isDm) => { if (isDm) setDm({ id: ring.group_id, name, owner: '' }); setAnswer(ring); show(ring.group_id); }} />
     <nav className="rail" aria-label="Groups">
       <button className={view === 'friends' ? 'active' : ''} onClick={() => show('friends')} title="Home"><AudioLines /></button>
-      {servers.map(g => <button key={g.id} className={view === g.id ? 'active' : ''} onClick={() => show(g.id)} title={g.name}>{g.name.slice(0, 2).toUpperCase()}{badge(unread.group(g.id))}</button>)}
+      {servers.map(g => <button key={g.id} className={view === g.id ? 'active' : ''} onClick={() => show(g.id)} title={g.name}>{g.picture ? <img className="gpic" src={g.picture} alt="" /> : g.name.slice(0, 2).toUpperCase()}{badge(unread.group(g.id))}</button>)}
       <button onClick={() => show('new')} title="Create group"><Plus /></button>
     </nav>
     <aside className="sidebar">
@@ -175,7 +177,7 @@ function Home({ me }: { me: string }) {
       {profile && <ProfileCard profile={profile} onEdit={() => show('settings')} onSaved={load} />}
       <button onClick={() => show('settings')} aria-label="Settings" title="Settings"><Cog size={20} /></button>
     </div>
-    {group ? <Chat key={group.id} group={group} me={me} answer={answer} onAnswered={() => setAnswer(undefined)} /> : <main>
+    {group ? <Chat onGroupChanged={load} onLeft={() => show('friends')} key={group.id} group={group} me={me} answer={answer} onAnswered={() => setAnswer(undefined)} /> : <main>
       {view !== 'friends' && <div className="top"><b>{view === 'settings' ? 'Settings' : 'Create a group'}</b></div>}
       <div className="page">
         {view === 'friends' && <Friends me={me} onMessage={openDm} />}
