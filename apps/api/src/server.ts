@@ -1,3 +1,6 @@
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import Fastify from 'fastify';
 import { AccessToken } from 'livekit-server-sdk';
@@ -25,4 +28,8 @@ app.post<{ Params: { groupId: string } }>('/api/calls/:groupId', async (req, rep
   return { token: await token.toJwt(), url: LIVEKIT_URL };
 });
 
-await app.listen({ port: Number(process.env.PORT ?? 4000), host: '127.0.0.1' });
+// online, this server also serves the built website
+const web = fileURLToPath(new URL('../../web/dist', import.meta.url));
+if (existsSync(web)) await app.register(fastifyStatic, { root: web });
+
+await app.listen({ port: Number(process.env.PORT ?? 4000), host: process.env.HOST ?? '127.0.0.1' });

@@ -1,1 +1,19 @@
-{"name":"@pingroom/api","private":true,"type":"module","scripts":{"dev":"tsx watch --env-file=.env src/server.ts","typecheck":"tsc -p ."},"dependencies":{"@supabase/supabase-js":"2.58.0","fastify":"5.2.1","livekit-server-sdk":"2.21.0"},"devDependencies":{"@types/node":"22.10.5","tsx":"4.19.2"}}
+{
+  "name": "@pingroom/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "typecheck": "tsc -p .",
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@fastify/static": "11.0.0",
+    "@supabase/supabase-js": "2.58.0",
+    "fastify": "5.2.1",
+    "livekit-server-sdk": "2.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.5"
+  }
+}
