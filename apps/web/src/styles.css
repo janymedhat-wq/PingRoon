@@ -129,3 +129,15 @@ article:hover .tools,article:focus-within .tools{opacity:1}@media(hover:none){.t
 [data-theme=light] :is(.row:hover,.row.on,.ftabs .on){color:#000}
 [data-theme=light] :is(.card,.profile-card){background:#f1f1f6}
 [data-theme=light] :is(.primary,.addtab,.accept,.decline,.rail .active,.rail button:hover,.avatar){color:#fff}
+/* msgbar styles */
+.msgbar{margin:0 16px 20px}.msgbar .panel{margin-bottom:8px}
+.bar{display:flex;align-items:center;gap:16px;min-height:58px;padding:0 18px;background:var(--side);border:1px solid var(--line);border-radius:10px}
+.bar>button{display:grid;place-items:center;color:var(--muted)}.bar>button:hover{color:inherit}
+.bar form{flex:1;display:flex;gap:10px;min-width:0}.bar form input{flex:1;min-width:0;padding:8px 0}.bar form button{color:#98a6ff;font-weight:600}
+.bar .gif{font-size:11px;font-weight:800;padding:3px 5px;border:2px solid;border-radius:5px}
+.menu{flex-direction:column;align-items:flex-start}
+@media(max-width:760px){.bar{gap:8px;padding:0 10px}}
+/* unread styles */
+.badge{min-width:20px;padding:1px 6px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-weight:700;text-align:center}
+.row .badge{margin-left:auto}.rail button{position:relative}.rail .badge{position:absolute;right:-2px;bottom:-2px}
+.notify{display:block;margin:10px auto 0;font-size:12px;color:#98a6ff}.notify:disabled{color:var(--muted);cursor:default}

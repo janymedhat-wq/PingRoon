@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { db } from './supabase';
+import { Mic, Plus, Smile, Square, Sticker } from 'lucide-react';
 
 export type Emoji = { name: string; url: string };
 const gifKey = import.meta.env.VITE_GIPHY_KEY as string | undefined;
@@ -16,9 +17,9 @@ export function useEmojis(groupId: string, refresh: unknown) {
   return [list, load] as const;
 }
 
-type Props = { groupId: string; onFile: (f: File) => void; onType: (t: string) => void; onSend: (body: string) => void; onError: (e: string) => void };
+type Props = { children: ReactNode; upload: ReactNode; onPicker: () => void; groupId: string; onFile: (f: File) => void; onType: (t: string) => void; onSend: (body: string) => void; onError: (e: string) => void };
 
-export function Extras({ groupId, onFile, onType, onSend, onError }: Props) {
+export function Extras({ children, upload, onPicker, groupId, onFile, onType, onSend, onError }: Props) {
   const [panel, setPanel] = useState('');
   const [query, setQuery] = useState('');
   const [gifs, setGifs] = useState<string[]>([]);
@@ -68,11 +69,11 @@ export function Extras({ groupId, onFile, onType, onSend, onError }: Props) {
   }
 
   const toggle = (p: string) => setPanel(panel === p ? '' : p);
-  return <div className="extras">
-    <button type="button" onClick={() => toggle('gif')}>GIF</button>
-    <button type="button" onClick={record}>{recording ? '⏹ Stop' : '🎤 Voice'}</button>
-    <button type="button" onClick={() => toggle('poll')}>📊 Poll</button>
-    <button type="button" onClick={() => toggle('emoji')}>✨ Emojis</button>
+  return <div className="msgbar">
+    {panel === 'plus' && <div className="panel menu">
+      {upload}
+      <button type="button" onClick={() => toggle('poll')}>📊 Create a poll</button>
+    </div>}
     {panel === 'gif' && <div className="panel">
       <input className="field" autoFocus value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} placeholder="Search GIFs and press Enter" aria-label="Search GIFs" />
       {gifs.map(url => <button type="button" key={url} onClick={() => { onSend(url); setPanel(''); }}><img src={url} alt="GIF result" /></button>)}
@@ -86,6 +87,14 @@ export function Extras({ groupId, onFile, onType, onSend, onError }: Props) {
       {emojis.map(x => <button type="button" key={x.name} title={x.name} onClick={() => onType(`:${x.name}:`)}><img className="custom" src={x.url} alt={x.name} /></button>)}
       <label>Upload emoji (PNG, GIF or WebP, max 256 KB)<input type="file" accept="image/png,image/webp,image/gif" onChange={addEmoji} /></label>
     </div>}
+    <div className="bar">
+      <button type="button" onClick={() => toggle('plus')} title="Add" aria-label="Add"><Plus /></button>
+      {children}
+      <button type="button" className="gif" onClick={() => toggle('gif')} aria-label="GIF">GIF</button>
+      <button type="button" onClick={() => toggle('emoji')} title="Custom emojis" aria-label="Custom emojis"><Sticker /></button>
+      <button type="button" onClick={onPicker} title="Emojis" aria-label="Emojis"><Smile /></button>
+      <button type="button" onClick={record} title={recording ? 'Stop recording' : 'Voice message'} aria-label={recording ? 'Stop recording' : 'Voice message'}>{recording ? <Square color="#ff6b6b" /> : <Mic />}</button>
+    </div>
   </div>;
 }
 

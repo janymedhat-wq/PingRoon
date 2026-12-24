@@ -17,7 +17,7 @@ export function Attachment({ path, name }: { path: string; name: string }) {
   return image ? <img className="shared" src={url} alt={name} /> : <a className="file" href={url}>📎 {name}</a>;
 }
 
-export function Composer({ groupId, onSent, onError, replyTo, onCancelReply, onTyping }: { replyTo?: { id: number; body: string }; onCancelReply: () => void; onTyping: () => void; groupId: string; onSent: () => void; onError: (m: string) => void }) {
+export function Composer({ placeholder, groupId, onSent, onError, replyTo, onCancelReply, onTyping }: { placeholder: string; replyTo?: { id: number; body: string }; onCancelReply: () => void; onTyping: () => void; groupId: string; onSent: () => void; onError: (m: string) => void }) {
   const [draft, setDraft] = useState('');
   const [file, setFile] = useState<File>();
   const [picker, setPicker] = useState(false);
@@ -58,12 +58,12 @@ export function Composer({ groupId, onSent, onError, replyTo, onCancelReply, onT
     {picker && <div className="emojis">{emojis.map(x => <button type="button" key={x} onClick={() => setDraft(d => d + x)}>{x}</button>)}</div>}
     {file && <p className="picked">📎 {file.name} <button type="button" onClick={() => setFile(undefined)}>Remove</button></p>}
     {replyTo && <p className="picked">↪ Replying to “{replyTo.body.slice(0, 60)}” <button type="button" onClick={onCancelReply}>Cancel</button></p>}
-    <Extras groupId={groupId} onFile={setFile} onType={t => setDraft(d => d + t)} onSend={sendText} onError={onError} />
-    <form className="composer" onSubmit={send}>
-      <label className="attach" title="Attach a file">📎<input type="file" aria-label="Attach a file" onChange={choose} /></label>
-      <input value={draft} maxLength={2000} onChange={e => { setDraft(e.target.value); onTyping(); }} placeholder="Write a message" aria-label="Message" />
-      <button type="button" onClick={() => setPicker(!picker)} aria-label="Emojis">😊</button>
-      <button disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>
-    </form>
+    <Extras groupId={groupId} onFile={setFile} onType={t => setDraft(d => d + t)} onSend={sendText} onError={onError} onPicker={() => setPicker(!picker)}
+      upload={<label className="attach">📎 Upload a file<input type="file" aria-label="Upload a file" onChange={choose} /></label>}>
+      <form onSubmit={send}>
+        <input value={draft} maxLength={2000} onChange={e => { setDraft(e.target.value); onTyping(); }} placeholder={placeholder} aria-label="Message" />
+        {(draft.trim() || file) && <button disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>}
+      </form>
+    </Extras>
   </div>;
 }

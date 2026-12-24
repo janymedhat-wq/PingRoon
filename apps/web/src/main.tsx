@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { badge, NotifyButton, useUnread } from './Unread';
 import { MessageList, useLive, type Msg } from './MessageList';
 import { Avatar } from './Avatar';
 import { ProfileCard } from './ProfileCard';
@@ -65,7 +66,7 @@ function Chat({ group, me, answer, onAnswered }: { group: Group; me: string; ans
         <MessageList groupId={group.id} me={me} all={messages as Msg[]} messages={(messages as Msg[]).filter(m => m.body.toLowerCase().includes(find.toLowerCase()))} onReply={setReply} onChanged={changed} onError={setError} />
         {typing && <small className="typing">{typing} is typing…</small>}
         {error && <p className="error" role="alert">{error}</p>}
-        <Composer replyTo={reply} onCancelReply={() => setReply(undefined)} onTyping={() => ping(members.find(p => p.id === me)?.username ?? 'Someone')} groupId={group.id} onSent={load} onError={setError} />
+        <Composer placeholder={`Message ${isDm ? '@' : '#'}${group.name}`} replyTo={reply} onCancelReply={() => setReply(undefined)} onTyping={() => ping(members.find(p => p.id === me)?.username ?? 'Someone')} groupId={group.id} onSent={load} onError={setError} />
       </section>
       {panel && <aside className="members">
         <h3>Members</h3>
@@ -151,20 +152,22 @@ function Home({ me }: { me: string }) {
 
   const servers = groups.filter(g => !g.dm_key);
   const group = dm?.id === view ? dm : servers.find(g => g.id === view);
+  const unread = useUnread(me, group?.id);
   return <div className="app">
     <header className="titlebar">PingRoom</header>
     <CallAlert me={me} onJoin={(ring, name, isDm) => { if (isDm) setDm({ id: ring.group_id, name, owner: '' }); setAnswer(ring); show(ring.group_id); }} />
     <nav className="rail" aria-label="Groups">
       <button className={view === 'friends' ? 'active' : ''} onClick={() => show('friends')} title="Home"><AudioLines /></button>
-      {servers.map(g => <button key={g.id} className={view === g.id ? 'active' : ''} onClick={() => show(g.id)} title={g.name}>{g.name.slice(0, 2).toUpperCase()}</button>)}
+      {servers.map(g => <button key={g.id} className={view === g.id ? 'active' : ''} onClick={() => show(g.id)} title={g.name}>{g.name.slice(0, 2).toUpperCase()}{badge(unread.group(g.id))}</button>)}
       <button onClick={() => show('new')} title="Create group"><Plus /></button>
     </nav>
     <aside className="sidebar">
+      <NotifyButton />
       <input className="field find" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" aria-label="Find a conversation" />
       <button className={`row ${view === 'friends' ? 'on' : ''}`} onClick={() => show('friends')}><Users size={18} />Friends</button>
       <h2>Direct messages</h2>
       {friends.filter(f => f.username.includes(search.toLowerCase())).map(f =>
-        <button key={f.id} className={`row ${group === dm && dm?.name === f.username ? 'on' : ''}`} onClick={() => openDm(f)}><Avatar p={f} />{f.username}</button>)}
+        <button key={f.id} className={`row ${group === dm && dm?.name === f.username ? 'on' : ''}`} onClick={() => openDm(f)}><Avatar p={f} />{f.username}{badge(unread.friend(f.id))}</button>)}
       {!friends.length && <p className="hint">Add a friend to start chatting.</p>}
       <datalist id="friends">{friends.map(f => <option key={f.id} value={f.username} />)}</datalist>
     </aside>
