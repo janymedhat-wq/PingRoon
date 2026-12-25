@@ -3,6 +3,7 @@ import { LiveKitRoom, VideoConference } from '@livekit/components-react';
 import { Phone, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { db } from './supabase';
+import { CallPeople } from './CallPeople';
 
 export type Ring = { id: number; group_id: string; caller: string; video: boolean };
 
@@ -40,6 +41,7 @@ export function Call({ groupId, answer, onAnswered }: { groupId: string; answer?
     {call && <div className="call-screen" data-lk-theme="default">
       <LiveKitRoom token={call.token} serverUrl={call.url} connect audio video={call.video}
         onDisconnected={() => setCall(undefined)} onError={e => setError(e.message)}>
+        <CallPeople />
         <VideoConference />
       </LiveKitRoom>
     </div>}

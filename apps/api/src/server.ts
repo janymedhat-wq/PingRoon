@@ -22,8 +22,8 @@ app.post<{ Params: { groupId: string } }>('/api/calls/:groupId', async (req, rep
   const { data: member } = await db.from('group_members').select('user_id').eq('group_id', req.params.groupId).eq('user_id', user.id).maybeSingle();
   if (!member) return reply.code(403).send({ error: 'You are not in this group' });
 
-  const { data: profile } = await db.from('profiles').select('username').eq('id', user.id).single();
-  const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: user.id, name: profile?.username, ttl: '10m' });
+  const { data: profile } = await db.from('profiles').select('username, avatar_url').eq('id', user.id).single();
+  const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: user.id, name: profile?.username, metadata: profile?.avatar_url ?? undefined, ttl: '10m' });
   token.addGrant({ roomJoin: true, room: req.params.groupId });
   return { token: await token.toJwt(), url: LIVEKIT_URL };
 });

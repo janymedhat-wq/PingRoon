@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Login } from './Login';
+import { useMessages } from './useMessages';
 import { GroupSettings } from './GroupSettings';
 import { badge, NotifyButton, useUnread } from './Unread';
 import { MessageList, useLive, type Msg } from './MessageList';
@@ -20,20 +21,10 @@ function Chat({ group, me, answer, onAnswered, onGroupChanged, onLeft }: { onGro
   const [find, setFind] = useState('');
   const [reply, setReply] = useState<Msg>();
   const isDm = group.owner === '';
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [members, setMembers] = useState<Profile[]>([]);
   const [friend, setFriend] = useState('');
   const [error, setError] = useState('');
+  const { messages, members, load, older, more } = useMessages(group.id, setError);
 
-  const load = useCallback(async () => {
-    const [m, p] = await Promise.all([
-      db.from('messages').select('id, body, created_at, file_path, file_name, profiles!messages_user_id_fkey(*), user_id, reply_to, edited_at, pinned, reactions(user_id, emoji)').eq('group_id', group.id).order('id', { ascending: false }).limit(100),
-      db.from('group_members').select('profiles(*)').eq('group_id', group.id),
-    ]);
-    if (m.error || p.error) return setError((m.error ?? p.error)!.message);
-    setMessages((m.data as unknown as Message[]).reverse());
-    setMembers((p.data as unknown as { profiles: Profile }[]).map(x => x.profiles));
-  }, [group.id]);
 
   const { typing, ping, changed } = useLive(group.id, load);
 
@@ -65,6 +56,7 @@ function Chat({ group, me, answer, onAnswered, onGroupChanged, onLeft }: { onGro
     </div>
     <div className="body">
       <section className="chat">
+        {more && <button className="pins" onClick={older}>Load older messages</button>}
         <MessageList groupId={group.id} me={me} all={messages as Msg[]} messages={(messages as Msg[]).filter(m => m.body.toLowerCase().includes(find.toLowerCase()))} onReply={setReply} onChanged={changed} onError={setError} />
         {typing && <small className="typing">{typing} is typing…</small>}
         {error && <p className="error" role="alert">{error}</p>}

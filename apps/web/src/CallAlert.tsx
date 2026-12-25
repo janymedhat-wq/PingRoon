@@ -3,7 +3,7 @@ import type { Ring } from './Call';
 import { db } from './supabase';
 
 export function CallAlert({ me, onJoin }: { me: string; onJoin: (ring: Ring, name: string, dm: boolean) => void }) {
-  const [alert, setAlert] = useState<{ ring: Ring; name: string; from: string; dm: boolean }>();
+  const [alert, setAlert] = useState<{ picture: string | null; ring: Ring; name: string; from: string; dm: boolean }>();
 
   useEffect(() => {
     const live = db.channel('rings')
@@ -11,12 +11,12 @@ export function CallAlert({ me, onJoin }: { me: string; onJoin: (ring: Ring, nam
         const ring = payload.new as Ring;
         if (ring.caller === me) return;
         const [p, g] = await Promise.all([
-          db.from('profiles').select('username').eq('id', ring.caller).single(),
+          db.from('profiles').select('username, avatar_url').eq('id', ring.caller).single(),
           db.from('groups').select('name, dm_key').eq('id', ring.group_id).single(),
         ]);
         if (!p.data || !g.data) return;
         const dm = Boolean(g.data.dm_key);
-        setAlert({ ring, dm, from: p.data.username, name: dm ? p.data.username : g.data.name });
+        setAlert({ picture: p.data.avatar_url, ring, dm, from: p.data.username, name: dm ? p.data.username : g.data.name });
       })
       .subscribe();
     return () => { void db.removeChannel(live); };
@@ -34,7 +34,7 @@ export function CallAlert({ me, onJoin }: { me: string; onJoin: (ring: Ring, nam
 
   if (!alert) return null;
   return <div className="ring" role="alertdialog" aria-label="Incoming call">
-    <b>{alert.from}</b><span>{alert.ring.video ? 'Video' : 'Voice'} call{alert.dm ? '' : ` in ${alert.name}`}</span>
+    <span className="face">{alert.picture ? <img src={alert.picture} alt="" /> : alert.from[0].toUpperCase()}</span><b>{alert.from}</b><span>{alert.ring.video ? 'Video' : 'Voice'} call{alert.dm ? '' : ` in ${alert.name}`}</span>
     <button className="accept" onClick={() => { onJoin(alert.ring, alert.name, alert.dm); setAlert(undefined); }}>Join</button>
     <button className="decline" onClick={() => setAlert(undefined)}>Dismiss</button>
   </div>;
