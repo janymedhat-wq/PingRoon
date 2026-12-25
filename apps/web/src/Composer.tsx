@@ -1,8 +1,10 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { db } from './supabase';
+import { useSuggest } from './Suggest';
+import { convert, PACK } from './emojiPack';
 import { Extras } from './Fun';
 
-const emojis = '😀 😂 🤣 😊 😍 😎 🤔 😅 😭 😡 😴 🥳 👍 👎 👏 🙏 💪 👀 🔥 ✨ 🎉 ❤️ 💔 💯 🚀 🎮 📚 ✅ ❌ 👋'.split(' ');
+const emojis = [...new Set(PACK.map(p => p[1]))];
 
 export function Attachment({ path, name }: { path: string; name: string }) {
   const [url, setUrl] = useState('');
@@ -22,6 +24,8 @@ export function Composer({ placeholder, groupId, onSent, onError, replyTo, onCan
   const [file, setFile] = useState<File>();
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const suggest = useSuggest(groupId, draft, setDraft);
 
   function choose(e: ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
@@ -61,7 +65,8 @@ export function Composer({ placeholder, groupId, onSent, onError, replyTo, onCan
     <Extras groupId={groupId} onFile={setFile} onType={t => setDraft(d => d + t)} onSend={sendText} onError={onError} onPicker={() => setPicker(!picker)}
       upload={<label className="attach">📎 Upload a file<input type="file" aria-label="Upload a file" onChange={choose} /></label>}>
       <form onSubmit={send}>
-        <input value={draft} maxLength={2000} onChange={e => { setDraft(e.target.value); onTyping(); }} placeholder={placeholder} aria-label="Message" />
+        {suggest.list}
+        <input value={draft} maxLength={2000} onChange={e => { setDraft(convert(e.target.value)); onTyping(); }} onKeyDown={suggest.onKeyDown} placeholder={placeholder} aria-label="Message" />
         {(draft.trim() || file) && <button disabled={busy}>{busy ? 'Sending…' : 'Send'}</button>}
       </form>
     </Extras>

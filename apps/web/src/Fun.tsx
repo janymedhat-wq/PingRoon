@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { db } from './supabase';
+import { format } from './format';
 import { Mic, Plus, Smile, Square, Sticker } from 'lucide-react';
 
 export type Emoji = { name: string; url: string };
@@ -108,8 +109,6 @@ export function Body({ body, emojis, votes, me, onVote }: { body: string; emojis
       return <button key={i} className={chosen.some(v => v.user_id === me) ? 'mine' : ''} onClick={() => onVote(`p${i}`)}><span>{o}</span><span>{chosen.length}</span></button>;
     })}</div>;
   }
-  return <p>{body.split(/(:[a-z0-9_]{2,20}:)/).map((part, i) => {
-    const found = emojis.find(e => `:${e.name}:` === part);
-    return found ? <img key={i} className="custom" src={found.url} alt={part} /> : part;
-  })}</p>;
+  const quote = body.startsWith('> ');
+  return <p className={quote ? 'quote' : 'md'}>{format(quote ? body.slice(2) : body, emojis)}</p>;
 }

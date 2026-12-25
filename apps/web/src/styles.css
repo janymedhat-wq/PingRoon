@@ -153,3 +153,12 @@ article:hover .tools,article:focus-within .tools{opacity:1}@media(hover:none){.t
 .face{display:grid;place-items:center;width:84px;height:84px;flex:none;border-radius:50%;background:var(--accent);color:#fff;font-size:30px;font-weight:700;border:3px solid transparent}
 .face img{width:100%;height:100%;border-radius:50%;object-fit:cover}.speaking .face{border-color:#22c55e;box-shadow:0 0 16px #22c55e}
 .ring{align-items:stretch;text-align:center}.ring .face{align-self:center}
+/* emoji pack styles */
+.bar form{position:relative}.emojis{max-height:180px;overflow:auto}
+.suggest{position:absolute;bottom:calc(100% + 16px);left:0;z-index:12;display:flex;flex-direction:column;width:min(280px,100%);padding:6px;background:var(--panel);border-radius:10px;box-shadow:0 8px 24px #0008}
+.bar .suggest button{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;font-weight:400;color:inherit}.bar .suggest button.on,.bar .suggest button:hover{background:var(--accent);color:#fff}
+/* format styles */
+.md,.quote{white-space:pre-wrap;overflow-wrap:anywhere}.quote{padding-left:10px;border-left:4px solid var(--muted)}
+.md code,.quote code,.md pre{font-family:Consolas,monospace;font-size:13px;background:var(--rail);border-radius:6px}
+.md code,.quote code{padding:2px 5px}.md pre{padding:10px;margin:4px 0;white-space:pre-wrap}
+.msg a{color:#98a6ff}.spoiler{padding:0 6px;border-radius:4px;background:var(--panel);color:var(--muted)}.spoiler.shown{color:inherit}
